@@ -85,10 +85,18 @@ def main():
     with open(path, "w", encoding="utf-8", newline="") as handle:
         handle.write(LINE)
 
-    with open(path, encoding="utf-8") as handle:
-        written = handle.read()
-    if written != LINE:
+    # Byte-exact read-back: text mode would translate newlines and
+    # could hide a stray BOM or trailing newline, so compare the
+    # raw UTF-8 bytes on disk against the chosen line instead.
+    with open(path, "rb") as handle:
+        raw = handle.read()
+    if raw != LINE.encode("utf-8"):
         print("entry on disk differs from the chosen line", file=sys.stderr)
+        return 1
+    try:
+        written = raw.decode("utf-8", errors="strict")
+    except UnicodeDecodeError:
+        print("entry on disk is not valid UTF-8", file=sys.stderr)
         return 1
     problems = gate_problems(written)
     if problems:
